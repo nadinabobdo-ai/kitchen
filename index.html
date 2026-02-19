@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكي الروبوت الشيف السعيد - النسخة السريعة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pastel-pink: #ffdce0;
+            --pastel-mint: #e0f2f1;
+            --pastel-cream: #fff9f0;
+            --soft-brown: #8d6e63;
+        }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--pastel-cream);
+            overflow: hidden;
+            height: 100vh;
+            margin: 0;
+            color: var(--soft-brown);
+            transition: background-color 0.8s ease;
+        }
+
+        .kitchen-bg {
+            background: linear-gradient(180deg, rgba(252, 228, 236, 0.5) 0%, rgba(255, 249, 240, 0.5) 100%);
+            position: relative;
+        }
+
+        /* تصميم الروبوت الجديد */
+        .robot-container {
+            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 30;
+        }
+
+        .robot-body {
+            width: 100px;
+            height: 120px;
+            background: white;
+            border-radius: 40% 40% 30% 30%;
+            border: 4px solid #fce4ec;
+            box-shadow: 0 10px 0 #f8bbd0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .robot-face {
+            width: 70px;
+            height: 45px;
+            background: #fef0f4;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .robot-eyes {
+            display: flex;
+            gap: 15px;
+        }
+
+        .robot-eye {
+            width: 8px;
+            height: 8px;
+            background: #4a4a4a;
+            border-radius: 50%;
+            animation: blink 4s infinite;
+        }
+
+        .robot-blush {
+            position: absolute;
+            width: 12px;
+            height: 6px;
+            background: #ffcdd2;
+            border-radius: 50%;
+        }
+
+        @keyframes blink {
+            0%, 90%, 100% { transform: scaleY(1); }
+            95% { transform: scaleY(0.1); }
+        }
+
+        .chef-hat-new {
+            width: 50px;
+            height: 35px;
+            background: white;
+            border-radius: 50% 50% 5px 5px;
+            position: absolute;
+            top: -25px;
+            border: 3px solid #fce4ec;
+        }
+
+        .command-block {
+            cursor: grab;
+            transition: transform 0.2s;
+            user-select: none;
+        }
+
+        .drop-zone {
+            min-height: 220px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px dashed #b2dfdb;
+            border-radius: 20px;
+        }
+
+        canvas#magic-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .decor-panel {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s;
+            pointer-events: none;
+        }
+        .decor-panel.active {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen p-4 gap-4">
+
+    <canvas id="magic-canvas"></canvas>
+
+    <div id="game-over-screen" class="fixed inset-0 z-[60] hidden items-center justify-center p-6 text-center flex-col bg-white/95 backdrop-blur-md">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl border-4 border-yellow-200 max-w-md w-full">
+            <h1 class="text-4xl font-bold text-pink-500 mb-4">🏆 عبقرية برمجية!</h1>
+            <p class="text-lg text-gray-600 mb-6">لقد صممتِ أروع الحلويات بأسرع الأوامر.</p>
+            <button onclick="location.reload()" class="w-full bg-pink-400 hover:bg-pink-500 text-white font-bold py-4 rounded-2xl shadow-lg transition-all active:scale-95">
+                تحدي جديد 🔄
+            </button>
+        </div>
+    </div>
+
+    <!-- جانب المهام والبرمجة -->
+    <div class="w-full md:w-2/5 flex flex-col gap-4 overflow-hidden">
+        <div class="bg-white/90 p-4 rounded-3xl shadow-lg border-2 border-pink-100 relative">
+            <div class="absolute -top-3 -left-3 bg-yellow-400 text-white px-4 py-1 rounded-full font-bold shadow-md text-sm" id="score-display">✨ النقاط: 0</div>
+            <h2 id="recipe-title" class="text-xl font-bold text-pink-500 mb-2 mt-2">🧁 المهمة 1: كعكة الفانيليا السريعة</h2>
+            <div id="recipe-steps" class="text-xs space-y-1 text-gray-600 font-bold"></div>
+        </div>
+
+        <div class="flex-1 bg-white/80 backdrop-blur-md rounded-3xl p-5 shadow-xl overflow-y-auto flex flex-col">
+            <h3 class="font-bold mb-3 border-b pb-2 text-sm">📦 الأوامر البرمجية</h3>
+            <div id="blocks-palette" class="grid grid-cols-2 gap-2 mb-4">
+                <div draggable="true" ondragstart="drag(event)" data-type="pour" data-val="طحين" data-color="#FFFFFF" class="command-block bg-pink-50 p-2 rounded-xl border border-pink-200 text-[10px]">🥛 صبّي طحين</div>
+                <div draggable="true" ondragstart="drag(event)" data-type="pour" data-val="سكر" data-color="#FFF9C4" class="command-block bg-pink-50 p-2 rounded-xl border border-pink-200 text-[10px]">🍚 صبّي سكر</div>
+                <div draggable="true" ondragstart="drag(event)" data-type="pour" data-val="بيض" data-color="#FFECB3" class="command-block bg-pink-50 p-2 rounded-xl border border-pink-200 text-[10px]">🥚 صبّي بيض</div>
+                <div draggable="true" ondragstart="drag(event)" data-type="pour" data-val="حليب" data-color="#E3F2FD" class="command-block bg-pink-50 p-2 rounded-xl border border-pink-200 text-[10px]">🥛 صبّي حليب</div>
+                <div draggable="true" ondragstart="drag(event)" data-type="stir" data-color="#E0F2F1" class="command-block bg-blue-50 p-2 rounded-xl border border-blue-200 text-[10px]">🥣 حرّكي المزيج</div>
+                <div draggable="true" ondragstart="drag(event)" data-type="bake" data-color="#FFEBEE" class="command-block bg-orange-50 p-2 rounded-xl border border-orange-200 text-[10px]">🔥 اخبزي بالفرن</div>
+            </div>
+
+            <div id="program-queue" ondrop="drop(event)" ondragover="allowDrop(event)" class="drop-zone p-4 flex flex-col gap-2 overflow-y-auto bg-gray-50/50"></div>
+
+            <div class="flex gap-2 mt-4">
+                <button onclick="runProgram()" class="flex-1 bg-pink-400 hover:bg-pink-500 text-white font-bold py-3 rounded-2xl shadow-lg active:scale-95 transition-transform">🚀 تنفيذ (1ث)</button>
+                <button onclick="clearProgram()" class="p-3 bg-gray-100 rounded-2xl text-gray-400">🗑️</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- جانب المحاكاة -->
+    <div class="w-full md:w-3/5 flex flex-col gap-4">
+        <div id="simulation-area" class="flex-1 kitchen-bg rounded-3xl border-8 border-white shadow-2xl relative overflow-hidden flex flex-col items-center justify-end pb-12">
+            
+            <div id="decor-panel" class="decor-panel absolute top-4 flex gap-3 bg-white/90 p-3 rounded-full shadow-xl border-2 border-pink-100 z-50">
+                <div onclick="applyDecor('✨', '#FFD700')" class="p-1 cursor-pointer hover:scale-125 transition">✨</div>
+                <div onclick="applyDecor('🍓', '#FF0000')" class="p-1 cursor-pointer hover:scale-125 transition">🍓</div>
+                <div onclick="applyDecor('🍫', '#4E342E')" class="p-1 cursor-pointer hover:scale-125 transition">🍫</div>
+                <div onclick="applyDecor('🍬', '#FF69B4')" class="p-1 cursor-pointer hover:scale-125 transition">🍬</div>
+            </div>
+
+            <div id="status-bubble" class="absolute top-24 bg-white px-4 py-2 rounded-2xl shadow-lg opacity-0 transition-all font-bold text-pink-500 z-40 text-sm border-2 border-pink-50"></div>
+
+            <div id="robot" class="robot-container relative flex flex-col items-center">
+                <div class="chef-hat-new"></div>
+                <div class="robot-body">
+                    <div class="robot-face shadow-inner">
+                        <div class="robot-eyes">
+                            <div class="robot-eye"></div>
+                            <div class="robot-eye"></div>
+                        </div>
+                        <div class="w-4 h-1 border-b-2 border-pink-200 rounded-full"></div>
+                        <div class="robot-blush" style="left: 10px; top: 20px;"></div>
+                        <div class="robot-blush" style="right: 10px; top: 20px;"></div>
+                    </div>
+                </div>
+                <div id="left-arm" class="absolute -left-2 top-14 w-3 h-12 bg-white rounded-full border-2 border-pink-100 origin-top"></div>
+                <div id="right-arm" class="absolute -right-2 top-14 w-3 h-12 bg-white rounded-full border-2 border-pink-100 origin-top"></div>
+            </div>
+
+            <div class="flex gap-10 items-end z-10">
+                <div id="bowl" class="w-28 h-16 bg-teal-50 border-b-8 border-teal-200 rounded-b-full relative shadow-md">
+                    <div id="batter" class="absolute bottom-0 left-1 right-1 h-0 bg-yellow-50 rounded-b-full transition-all duration-300"></div>
+                </div>
+                <div id="oven" class="w-36 h-28 bg-pink-100 rounded-t-2xl border-x-4 border-t-4 border-white relative shadow-lg">
+                    <div class="absolute inset-2 bg-gray-800 rounded-lg flex items-center justify-center overflow-hidden">
+                        <div id="oven-light" class="w-full h-full bg-orange-400 opacity-0 transition-opacity"></div>
+                        <div id="cake-container" class="relative">
+                            <span id="final-cake" class="text-4xl opacity-0 transition-all duration-300 block">🧁</span>
+                            <div id="cake-decors" class="absolute inset-0 pointer-events-none flex flex-wrap justify-center content-center"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('magic-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 3 + 1; // حجم صغير مثل البودرة
+                this.speedX = (Math.random() - 0.5) * 2; // حركة جانبية خفيفة
+                this.speedY = Math.random() * 2 + 1; // تساقط ناعم لأسفل
+                this.color = color;
+                this.life = 1;
+                this.opacityDecay = Math.random() * 0.02 + 0.01;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.life -= this.opacityDecay;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.life;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function spawnPowder(startX, startY, color) {
+            for(let i=0; i<3; i++) {
+                particles.push(new Particle(startX + (Math.random() - 0.5) * 20, startY, color));
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        const missions = [
+            { title: "كعكة الفانيليا الخاطفة", reward: "🧁", steps: [
+                { type: 'pour', val: 'طحين' }, { type: 'pour', val: 'سكر' }, { type: 'pour', val: 'بيض' }, 
+                { type: 'stir', val: "" }, { type: 'bake', val: "" }
+            ]},
+            { title: "مافن الشوكولاتة السريع", reward: "🍩", steps: [
+                { type: 'pour', val: 'طحين' }, { type: 'pour', val: 'سكر' }, { type: 'bake', val: "" }
+            ]}
+        ];
+
+        let currentMissionIndex = 0;
+        let score = 0;
+
+        function loadMission() {
+            if (currentMissionIndex >= missions.length) {
+                showGameOver();
+                return;
+            }
+            const mission = missions[currentMissionIndex];
+            document.getElementById('recipe-title').innerText = `🧁 المهمة ${currentMissionIndex + 1}: ${mission.title}`;
+            const stepsDiv = document.getElementById('recipe-steps');
+            stepsDiv.innerHTML = mission.steps.map(s => `<div>• ${s.type === 'pour' ? 'صبّي ' + s.val : s.type === 'stir' ? 'تحريك' : 'خبز'}</div>`).join('');
+            document.getElementById('final-cake').innerText = mission.reward;
+            document.getElementById('cake-decors').innerHTML = "";
+            document.getElementById('decor-panel').classList.remove('active');
+            const existingBtn = document.getElementById('next-mission-btn');
+            if (existingBtn) existingBtn.remove();
+            resetSimulator();
+        }
+
+        function drag(ev) {
+            ev.dataTransfer.setData("type", ev.target.dataset.type);
+            ev.dataTransfer.setData("val", ev.target.dataset.val || "");
+            ev.dataTransfer.setData("color", ev.target.dataset.color || "#FFFFFF");
+            ev.dataTransfer.setData("text", ev.target.innerText);
+        }
+
+        function allowDrop(ev) { ev.preventDefault(); }
+
+        function drop(ev) {
+            ev.preventDefault();
+            const type = ev.dataTransfer.getData("type");
+            const val = ev.dataTransfer.getData("val");
+            const color = ev.dataTransfer.getData("color");
+            const text = ev.dataTransfer.getData("text");
+            const block = document.createElement("div");
+            block.className = "bg-white p-2 rounded-lg shadow-sm border border-pink-100 flex justify-between items-center text-[10px]";
+            block.dataset.type = type;
+            block.dataset.val = val;
+            block.dataset.color = color;
+            block.innerHTML = `<span>${text}</span><button onclick="this.parentElement.remove()" class="text-red-300 ml-2">✕</button>`;
+            document.getElementById("program-queue").appendChild(block);
+        }
+
+        async function runProgram() {
+            const userBlocks = document.querySelectorAll('#program-queue > div');
+            const mission = missions[currentMissionIndex];
+            if (userBlocks.length === 0 || !mission) return;
+
+            resetSimulator();
+            let isCorrect = userBlocks.length === mission.steps.length;
+            
+            for (let i = 0; i < userBlocks.length; i++) {
+                const block = userBlocks[i];
+                block.classList.add('ring-2', 'ring-pink-400');
+                if (isCorrect && (block.dataset.type !== mission.steps[i].type || block.dataset.val !== mission.steps[i].val)) {
+                    isCorrect = false;
+                }
+                document.body.style.backgroundColor = block.dataset.color || '#fff9f0';
+                await executeAction(block.dataset.type, block.dataset.val, block.dataset.color);
+                block.classList.remove('ring-2', 'ring-pink-400');
+            }
+
+            document.body.style.backgroundColor = '#fff9f0';
+
+            if (isCorrect) {
+                score += 100;
+                document.getElementById('score-display').innerText = `✨ النقاط: ${score}`;
+                showMessage("نجاح باهر! وقت اللمسات الأخيرة ✨");
+                document.getElementById('decor-panel').classList.add('active');
+                
+                if (currentMissionIndex < missions.length - 1) {
+                    const btn = document.createElement('button');
+                    btn.id = "next-mission-btn";
+                    btn.className = "absolute -bottom-10 bg-green-400 text-white px-3 py-1 rounded-full text-[10px] font-bold shadow-lg whitespace-nowrap";
+                    btn.innerText = "المهمة التالية ➔";
+                    btn.onclick = () => {
+                        currentMissionIndex++;
+                        document.getElementById("program-queue").innerHTML = "";
+                        loadMission();
+                        btn.remove();
+                    };
+                    document.getElementById('decor-panel').appendChild(btn);
+                } else {
+                    setTimeout(showGameOver, 4000);
+                }
+            } else {
+                showMessage("تحتاج لتعديل برمجي يا شيف 🛠️");
+            }
+        }
+
+        async function executeAction(type, val, color) {
+            return new Promise(resolve => {
+                const robot = document.getElementById('robot');
+                const arm = document.getElementById('right-arm');
+                const batter = document.getElementById('batter');
+
+                if (type === 'pour') {
+                    robot.style.transform = 'translateX(-60px)';
+                    arm.style.transform = 'rotate(-100deg)';
+                    
+                    const startTime = Date.now();
+                    const powderInterval = setInterval(() => {
+                        const rect = arm.getBoundingClientRect();
+                        spawnPowder(rect.left, rect.top + 20, color);
+                        if (Date.now() - startTime > 1000) clearInterval(powderInterval);
+                    }, 50);
+
+                    setTimeout(() => {
+                        let h = parseFloat(batter.style.height) || 0;
+                        batter.style.height = (h + 20) + '%';
+                        arm.style.transform = 'rotate(0deg)';
+                        resolve();
+                    }, 1200);
+                } else if (type === 'stir') {
+                    robot.style.transform = 'translateX(-60px)';
+                    let c = 0;
+                    const inv = setInterval(() => {
+                        arm.style.transform = c%2 ? 'rotate(-40deg)' : 'rotate(-10deg)';
+                        if(++c > 6) {
+                            clearInterval(inv);
+                            batter.style.backgroundColor = '#FF80AB';
+                            arm.style.transform = 'rotate(0deg)';
+                            resolve();
+                        }
+                    }, 150);
+                } else if (type === 'bake') {
+                    robot.style.transform = 'translateX(60px)';
+                    setTimeout(() => {
+                        document.getElementById('oven-light').style.opacity = '0.7';
+                        setTimeout(() => {
+                            document.getElementById('oven-light').style.opacity = '0';
+                            document.getElementById('final-cake').style.opacity = '1';
+                            document.getElementById('final-cake').style.transform = 'scale(1.1)';
+                            resolve();
+                        }, 800);
+                    }, 400);
+                }
+            });
+        }
+
+        function applyDecor(emoji, color) {
+            const container = document.getElementById('cake-decors');
+            const d = document.createElement('span');
+            d.innerText = emoji;
+            d.className = "text-xl transition-all duration-300 scale-0 transform";
+            d.style.position = 'absolute';
+            d.style.left = Math.random() * 50 + 25 + '%';
+            d.style.top = Math.random() * 30 + 35 + '%';
+            container.appendChild(d);
+            
+            const finalCake = document.getElementById('final-cake');
+            if (finalCake) {
+                const cakeRect = finalCake.getBoundingClientRect();
+                const startTime = Date.now();
+                const decorMagic = setInterval(() => {
+                    spawnPowder(cakeRect.left + Math.random()*cakeRect.width, cakeRect.top, color);
+                    if (Date.now() - startTime > 500) clearInterval(decorMagic);
+                }, 50);
+            }
+
+            setTimeout(() => { d.classList.remove('scale-0'); d.classList.add('scale-100'); }, 50);
+        }
+
+        function showMessage(msg) {
+            const b = document.getElementById('status-bubble');
+            b.innerText = msg;
+            b.style.opacity = '1';
+            setTimeout(() => b.style.opacity = '0', 2000);
+        }
+
+        function showGameOver() {
+            document.getElementById('game-over-screen').classList.replace('hidden', 'flex');
+        }
+
+        function resetSimulator() {
+            const batter = document.getElementById('batter');
+            batter.style.height = '0%';
+            batter.style.backgroundColor = '#fff9f0';
+            document.getElementById('oven-light').style.opacity = '0';
+            document.getElementById('final-cake').style.opacity = '0';
+            document.getElementById('robot').style.transform = 'translateX(0)';
+            particles = [];
+        }
+
+        function clearProgram() {
+            document.getElementById("program-queue").innerHTML = "";
+            resetSimulator();
+        }
+
+        window.onload = loadMission;
+    </script>
+</body>
+</html>
